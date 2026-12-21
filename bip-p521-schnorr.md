@@ -168,7 +168,7 @@ The remaining six spare bits must be zero, so each point has exactly one encodin
     - *s* = *n*;
     - a truncated signature.
 
-libsecp521r1 at commit [`5576d1da62`](https://github.com/rbitcoin-org/libsecp521r1/commit/5576d1da62415864b2046e0e208ad63f89d95258) verifies every vector as the file says (bip-p521-tapscript's reference implementations both run the file against it), and signs as reference.py does. [differential.py](bip-p521-schnorr/differential.py) checks a verifier built from it ([libsecp521r1_verify.c](bip-p521-schnorr/libsecp521r1_verify.c)) against reference.py on random signatures and on mutations of their keys, signatures and messages. At that commit, seeds 1 to 4 with 30 keys each (`./differential.py ./verify <seed> 30`, 780 cases a seed) report no mismatches.
+libsecp521r1 at commit [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0) verifies every vector as the file says (bip-p521-tapscript's reference implementations both run the file against it), and signs as reference.py does. [differential.py](bip-p521-schnorr/differential.py) checks a verifier built from it ([libsecp521r1_verify.c](bip-p521-schnorr/libsecp521r1_verify.c)) against reference.py on random signatures and on mutations of their keys, signatures and messages. At that commit, seeds 1 to 4 with 30 keys each (`./differential.py ./verify <seed> 30`, 780 cases a seed) report no mismatches.
 
 ## Acknowledgements
 
