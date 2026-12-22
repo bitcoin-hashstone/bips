@@ -405,9 +405,9 @@ byte, as in some C libraries.
 **Why an assumption and not a consensus charge?** A charge on hash opcodes applied to
 large elements would bound the cost without relying on implementations, at the price of
 a rule that ordinary scripts never meet and that every implementation must agree on
-exactly. The optimization is small and local, and libbitcoin is reported by its author
-to work this way already. The risk accepted is that an implementation without it can be
-slowed by a block that other nodes validate quickly.
+exactly. The optimization is small and local, and libbitcoin and rbitcoin both already
+work this way. The risk accepted is that an implementation without it can be slowed by
+a block that other nodes validate quickly.
 
 **What must later proposals preserve?** The bound depends on scripts being unable to
 create large elements cheaply. An opcode added to leaf version 0xc2 that produces
