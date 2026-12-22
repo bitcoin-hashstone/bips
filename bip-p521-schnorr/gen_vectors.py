@@ -76,6 +76,12 @@ add(e, bytes(SIZE), e, msg, sig, False, "public key x = 0 (a curve point), signa
 pk0, msg0, _ = good[0]
 s0 = challenge(bytes(SIZE), pk0, msg0) * 3 % N
 add(e, pk0, e, msg0, bytes(SIZE) + bytes_from_int(s0), False, "R with x = 0, s = e*d")
+# Wrong lengths, the other encoding of x = p, and s = 0.
+xy = decode_point(pk)
+add(e, bytes([2 + (xy[1] & 1)]) + bytes_from_int(xy[0]), e, msg, sig, False, "public key in 67-byte compressed SEC1 encoding")
+add(e, pk, e, msg, sig + b"\x00", False, "signature one byte long")
+add(e, bytes([0x81]) + b"\xff" * (SIZE - 1), e, msg, sig, False, "public key x = p with the parity bit set")
+add(e, pk, e, msg, sig[:SIZE] + bytes(SIZE), False, "s = 0")
 
 w = csv.writer(sys.stdout, lineterminator="\n")
 w.writerow(["index", "secret key", "public key", "aux_rand", "message", "signature", "verification result", "comment"])

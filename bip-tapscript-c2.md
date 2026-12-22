@@ -1,5 +1,5 @@
 ```
-  BIP: P-521 and SHRINCS signatures in 0xc2 Tapscript leaves
+  BIP: ?
   Layer: Consensus (soft fork)
   Title: Tapscript Leaf Version 0xc2: SHRINCS & P-521 Keys
   Authors: Brandon Black <freedom@reardencode.com>
@@ -38,7 +38,7 @@ independent alternatives:
 
 - **P-521** is a long-standardized curve unrelated to secp256k1, so it hedges against
   curve-specific cryptanalysis and against attacks that may affect 256-bit curves before
-  521-bit ones.
+  521-bit ones. It is not post-quantum: Shor's algorithm breaks it in polynomial time.
 - **SHRINCS** is built solely on SHA-256. It pairs compact stateful signatures with a
   stateless fallback, and adds no cryptographic assumption beyond the hash function
   Bitcoin already depends on.
@@ -138,17 +138,14 @@ can be given, but not their function:
   up to 6,000 bytes.
 - `OP_EQUAL` and `OP_EQUALVERIFY` compare elements of up to 6,000 bytes, and `OP_SIZE`
   pushes values of up to 6,000.
-- `OP_VERIFY` and `OP_IFDUP` treat an element of any size as false if and only if every
-  byte is zero, except that the last byte may be 0x80.
+- `OP_VERIFY`, `OP_IFDUP`, and the final stack check treat an element of any size as
+  false if and only if every byte is zero, except that the last byte may be 0x80.
 - Opcodes that read a number still fail on an operand longer than 4 bytes (5 bytes for
   `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY`), and `OP_IF` and `OP_NOTIF`
   still fail on an operand that is neither empty nor exactly 0x01.
 
 Apart from push opcodes and opcodes that copy an existing element, no opcode puts an
 element larger than 32 bytes on the stack.
-
-Per-opcode limit increase for e.g. SHRINCS checks would be difficult to implement, as
-they would require per-item tracing through the witness stack.
 
 ### Public key types
 
@@ -240,7 +237,7 @@ For reference,
   || script).
 - *key_version* (1): the value for the key type from the table above.
 - *codesep_pos* (4): the opcode position of the last executed `OP_CODESEPARATOR` before
-  the signature opcode, or 0xffffffff if none, as in BIP342.
+  the signature opcode, or 0xffffffff if none, in little-endian, as in BIP342.
 
 ### Resource limits
 
@@ -251,7 +248,7 @@ up to 5,777 bytes.
 | --- | --- | --- |
 | Stack element size, in the initial stack and in pushes | 520 bytes | 6,000 bytes |
 | Elements on the stack and altstack together, after every opcode | 1,000 | 1,000 |
-| Sigops budget | 50 + serialized size of the input's witness | the same |
+| Sigops budget | 50 + serialized size of the input's witness, including CompactSize prefixes | the same |
 | Charged to the budget | 50 per signature check with a non-empty signature | the charge for the key type, per signature check with a non-empty signature |
 | Script size, non-push opcode count | not limited | not limited |
 
@@ -334,6 +331,10 @@ and for SHRINCS the indicator byte, fix the signature's length.
 **Why 6,000 bytes?** The largest SHRINCS signature is 5,777 bytes, or 5,778 with a
 *hash_type*. 6,000 leaves modest room for a parameter set of similar size.
 
+**Why one limit for the whole leaf, and not a larger limit only for signatures?** A
+limit raised only for the elements that signature opcodes consume would be difficult to
+implement, as it would require tracing each item through the witness stack.
+
 **Why charge 201 for P-521?** Verification in
 [libsecp521r1](https://github.com/rbitcoin-org/libsecp521r1) measures 4.65 to 5.95 times
 the cost of BIP340 verification,[^p521cost] which would suggest a charge of 233 to 298.
@@ -398,7 +399,7 @@ output, so every large element is a witness item or a push. Its bytes are paid f
 block weight, and each of its kept results is computed once.
 
 **What is not kept?** `OP_EQUAL` on two equal elements that are not copies of one
-another compares every byte, up to about 12 GB in a block. That takes a fraction of a
+another compares every byte, up to about 14 GB in a block. That takes a fraction of a
 second with a vectorized comparison, but several seconds with one that goes byte by
 byte, as in some C libraries.
 
@@ -489,7 +490,7 @@ and unset elsewhere. `-testactivationheight=hashstone@<height>` sets it.
 
 ## Test vectors
 
-[test-vectors.json](bip-tapscript-c2/test-vectors.json) holds 143 spends, 62 of them
+[test-vectors.json](bip-tapscript-c2/test-vectors.json) holds 200 spends, 82 of them
 invalid. Each entry has:
 
 - `tx`: the spending transaction, serialized without witnesses, in hex; `prevouts`: the
@@ -505,28 +506,31 @@ invalid. Each entry has:
 
 The groups are:
 
-- `c2/` (86): SHRINCS keys in P2TR leaves, with stateful signatures at depths up to 255,
-  element and push limits, each opcode that copies or moves an element, exact budgets,
-  the inherited BIP342 rules, and leaf version 0xc0, which stays as it is.
-- `p521/` (46): P-521 keys in P2TR leaves, with each hash type, keys that are not
-  points, `OP_CODESEPARATOR`, annexes, and exact budgets.
-- `p2mr/` (11): leaves of version 0xc2 in P2MR outputs.
+- `c2/` (134): SHRINCS keys in P2TR leaves, with each hash type and stateful signatures
+  at depths up to 255, including each side of the leaf index width changes; output keys
+  of both parities; element and push limits, including a push in an unexecuted branch;
+  each opcode that copies or moves an element; each hash opcode, `OP_EQUAL`, and the
+  truth value on 6,000-byte elements; a 2-of-3 across the three schemes; exact budgets;
+  the inherited BIP342 rules; and leaf version 0xc0, which stays as it is.
+- `p521/` (50): P-521 keys in P2TR leaves, with each hash type, keys that are not
+  points, SEC1 encodings (unknown key types), `OP_CODESEPARATOR`, annexes, and exact
+  budgets.
+- `p2mr/` (16): leaves of version 0xc2 in P2MR outputs.
 
 BIP363 and bip-p521-schnorr have vectors for the signature schemes themselves.
 
 ## Reference implementation
 
-Bitcoin Core, in two branches of
-[bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin):
+Bitcoin Core, in the
+[`hashstone-c2-p521`](https://github.com/bitcoin-hashcover/bitcoin/tree/hashstone-c2-p521)
+branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin):
 
-- [`hashstone-c2`](https://github.com/bitcoin-hashcover/bitcoin/tree/hashstone-c2), at
-  commit
+- Commit
   [`3a64817fb8`](https://github.com/bitcoin-hashcover/bitcoin/commit/3a64817fb8672f33058de11bda89bc7e650d67ac):
   BIP360, leaf version 0xc2, SHRINCS keys, and shared stack elements.
-- [`hashstone-c2-p521`](https://github.com/bitcoin-hashcover/bitcoin/tree/hashstone-c2-p521),
-  at commit
+- Commit
   [`643704dc72`](https://github.com/bitcoin-hashcover/bitcoin/commit/643704dc72bd4e998b6d4c6db902175c574f548d),
-  on top of it: P-521 keys. It vendors
+  on top of it, the head of the branch: P-521 keys. It vendors
   [libsecp521r1](https://github.com/rbitcoin-org/libsecp521r1) at commit
   [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0).
 
@@ -564,4 +568,5 @@ BIP363's width. The P-521 signature scheme is Olaoluwa Osuntokun's `libp521/v4` 
 
 This document is licensed under the 2-clause BSD license. The test vectors in
 [test-vectors.json](bip-tapscript-c2/test-vectors.json) come from the reference
-implementation, and are licensed under the MIT license (SPDX: MIT).
+implementation, and are licensed under the MIT license (SPDX: MIT); see
+[LICENSE](bip-tapscript-c2/LICENSE).

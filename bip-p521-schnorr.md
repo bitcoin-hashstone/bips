@@ -50,7 +50,7 @@ P-521 is the curve *y*<sup>2</sup> = *x*<sup>3</sup> − 3*x* + *b* over the fie
 - Lowercase variables are integers or byte strings. Uppercase variables are points.
 - *int(x)* is the integer that the byte string *x* encodes in big-endian order. *bytes(x)* is the 66-byte big-endian encoding of the integer 0 ≤ *x* < 2<sup>528</sup>.
 - `||` is byte-string concatenation, and ⊕ is bytewise XOR.
-- *u64(x)* is the 8-byte big-endian encoding of an integer *x*, and *frame(x)* = *u64(len(x))* || *x* for a byte string *x*.
+- *u64(x)* is the 8-byte big-endian encoding of an integer 0 ≤ *x* < 2<sup>64</sup>, and *frame(x)* = *u64(len(x))* || *x* for a byte string *x*.
 - *encode_point(P)*, for a point *P* = (*x*, *y*) other than infinity, is *bytes(x* + 2<sup>527</sup>·(*y* mod 2)*)*. The first byte is 0x00, 0x01, 0x80 or 0x81: bit 7 is the parity of *y*, bits 6 to 1 are zero, and bit 0 is the top bit of *x*. The point at infinity has no encoding.
 - *decode_point(enc)*, for a 66-byte string *enc*, fails if *enc*[0] & 0x7e ≠ 0. Otherwise let *x* = *int(enc)* mod 2<sup>527</sup>; fail if *x* ≥ *p*. Let *c* = *x*<sup>3</sup> − 3*x* + *b* mod *p* and *y* = *c*<sup>2<sup>519</sup></sup> mod *p*; fail if *y*<sup>2</sup> ≠ *c* mod *p*. Return (*x*, *y*) if *y* mod 2 equals bit 7 of *enc*[0], and (*x*, *p* − *y*) otherwise. The all-zero string decodes: *x* = 0 is a point on P-521.
 - *expand(tag, parts…)* is the first 66 bytes of SHAKE256 (FIPS 202) of *frame*("libp521/v4") || *frame*("SHAKE256") || *frame(tag)* || *u64*(66) || *frame(part<sub>1</sub>)* || … || *frame(part<sub>k</sub>)*. Tags and the two fixed strings are ASCII without a terminating NUL. An empty part contributes eight zero bytes.
@@ -61,7 +61,7 @@ P-521 is the curve *y*<sup>2</sup> = *x*<sup>3</sup> − 3*x* + *b* over the fie
 
 Input: a secret key *sk*, a 66-byte string.
 
-1. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
+1. Fail if *len(sk)* ≠ 66 or *len(a)* ≠ 32. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
 2. Return *encode_point(d·G)*.
 
 No negation is applied. The public key encodes the point *d·G* itself, including its *y* parity.
@@ -75,7 +75,7 @@ Inputs:
 - the message *m*: a byte string of any length;
 - auxiliary random data *a*: 32 bytes.
 
-1. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
+1. Fail if *len(sk)* ≠ 66 or *len(a)* ≠ 32. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
 2. Let *P* = *d·G* and *pk* = *encode_point(P)*.
 3. Let *t* = *bytes(d)* ⊕ *expand*(`schnorr/aux`, *a*).
 4. Let *k* = *hash_to_scalar*(`schnorr/nonce`, *t*, *pk*, *m*). Fail if *k* = 0.
@@ -148,12 +148,12 @@ The remaining six spare bits must be zero, so each point has exactly one encodin
 
 ## Backward compatibility
 
-This document defines a new signature scheme and changes no existing rule, so it introduces no incompatibility. Its signatures and keys are not interchangeable with those of BIP340, of P-521 ECDSA, or of the other P-521 Schnorr scheme named above, and verifying them needs an implementation of this document. bip-tapscript-c2 covers the compatibility of their use in transactions.
+This document defines a new signature scheme and changes no existing rule, so it introduces no incompatibility. Its signatures and keys are not interchangeable with those of BIP340, of P-521 ECDSA, or of the other P-521 Schnorr scheme named above, and verifying them needs an implementation of this document. [bip-tapscript-c2](bip-tapscript-c2.md) covers the compatibility of their use in transactions.
 
 ## Test vectors and reference implementation
 
 - [reference.py](bip-p521-schnorr/reference.py): reference implementation; pure Python, variable-time, not for production.
-- [gen_vectors.py](bip-p521-schnorr/gen_vectors.py) generates [test-vectors.csv](bip-p521-schnorr/test-vectors.csv): 19 vectors.
+- [gen_vectors.py](bip-p521-schnorr/gen_vectors.py) generates [test-vectors.csv](bip-p521-schnorr/test-vectors.csv): 23 vectors.
   - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages.
   - No vector exercises a nonce of zero. One occurs with probability about 2<sup>−521</sup>, so none can be constructed.
   - Invalid cases:
@@ -170,9 +170,12 @@ This document defines a new signature scheme and changes no existing rule, so it
     - *R* with *x* = 0, a valid point, and *s* = *e*·*d*;
     - *s* + *n*;
     - *s* = *n*;
-    - a truncated signature.
+    - *s* = 0;
+    - a truncated signature, and one a byte too long;
+    - public-key *x* = *p* with the parity bit set;
+    - a public key in the 67-byte compressed SEC1 encoding.
 
-libsecp521r1 at commit [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0) verifies every vector as the file says (bip-tapscript-c2's reference implementation runs the file against it), and signs as reference.py does. [differential.py](bip-p521-schnorr/differential.py) checks a verifier built from it ([libsecp521r1_verify.c](bip-p521-schnorr/libsecp521r1_verify.c)) against reference.py on random signatures and on mutations of their keys, signatures and messages. At that commit, seeds 1 to 4 with 30 keys each (`./differential.py ./verify <seed> 30`, 780 cases a seed) report no mismatches.
+libsecp521r1 at commit [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0) verifies every vector as the file says ([bip-tapscript-c2](bip-tapscript-c2.md)'s reference implementation runs the file against it), and signs as reference.py does. [differential.py](bip-p521-schnorr/differential.py) checks a verifier built from it ([libsecp521r1_verify.c](bip-p521-schnorr/libsecp521r1_verify.c)) against reference.py on random signatures and on mutations of their keys, signatures and messages. At that commit, seeds 1 to 4 with 30 keys each (`./differential.py ./verify <seed> 30`, 780 cases a seed) report no mismatches.
 
 ## Acknowledgements
 
