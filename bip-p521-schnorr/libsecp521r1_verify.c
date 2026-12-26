@@ -8,7 +8,7 @@
  * and prints 1 or 0 for each. Build: see differential.py. */
 static size_t unhex(const char *h, unsigned char *o) {
     size_t n = strlen(h) / 2, i;
-    for (i = 0; i < n; i++) { unsigned v; sscanf(h + 2 * i, "%2x", &v); o[i] = (unsigned char)v; }
+    for (i = 0; i < n; i++) { unsigned v = 0; sscanf(h + 2 * i, "%2x", &v); o[i] = (unsigned char)v; }
     return n;
 }
 int main(void) {

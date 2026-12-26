@@ -79,7 +79,7 @@ add(e, pk0, e, msg0, bytes(SIZE) + bytes_from_int(s0), False, "R with x = 0, s =
 # Wrong lengths, the other encoding of x = p, and s = 0.
 xy = decode_point(pk)
 add(e, bytes([2 + (xy[1] & 1)]) + bytes_from_int(xy[0]), e, msg, sig, False, "public key in 67-byte compressed SEC1 encoding")
-add(e, pk, e, msg, sig + b"\x00", False, "signature one byte long")
+add(e, pk, e, msg, sig + b"\x00", False, "signature one byte too long")
 add(e, bytes([0x81]) + b"\xff" * (SIZE - 1), e, msg, sig, False, "public key x = p with the parity bit set")
 add(e, pk, e, msg, sig[:SIZE] + bytes(SIZE), False, "s = 0")
 
