@@ -154,7 +154,7 @@ The signature opcodes determine the type of a public key by its length.
 | Key size | Key type | *key_version* | Signature size without *hash_type* | Sigops cost per check |
 | --- | --- | --- | --- | --- |
 | 32 bytes | secp256k1 (BIP340) | 0x00 | 64 | 50[^unit] |
-| 48 bytes | SHRINCS | 0x03 | 548 to 4,615 (stateful), 5,777 (stateless) | 160 (stateful), 750 (stateless) |
+| 48 bytes | SHRINCS | 0x03 | 548 to 4,615 (stateful), 5,777 (stateless) | 250 (stateful), 1,000 (stateless) |
 | 66 bytes | P-521 | 0x04 | 132 | 201 |
 | any other size but 0 | unknown | none | any | 50[^unknown] |
 
@@ -195,7 +195,7 @@ The check takes *pk* and *sig* and must be equivalent to performing the followin
 3. Decrement the sigops budget, and fail the script if it falls below zero. The
    decrement is:
    - secp256k1: 50 if *pk* is 32 bytes;
-   - SHRINCS: 750 if *pk* is 48 bytes and *sig*[0] = 255 (stateless), and 160 if *pk* is
+   - SHRINCS: 1,000 if *pk* is 48 bytes and *sig*[0] = 255 (stateless), and 250 if *pk* is
      48 bytes otherwise (stateful);
    - P-521: 201 if *pk* is 66 bytes;
    - 50 if *pk* is any other size.
@@ -347,8 +347,8 @@ depending on CPU and compiler.**
 
 [^p521cost]: From libsecp521r1's published benchmark, which times public key parsing plus verification on one core and divides by libsecp256k1's BIP340 verification under the same harness and compiler at `-O3`, on x86-64 (GCC 13, Clang 18), ARM64 (GCC 13), and Apple M1.
 
-**Why charge 160 and 750 for SHRINCS?** A charge of 50 buys one BIP340 verification, so
-a charge is sufficient when it is at least 50 times the scheme's verification time
+**Why charge 250 and 1,000 for SHRINCS?** A charge of 50 buys one BIP340 verification,
+so a charge is sufficient when it is at least 50 times the scheme's verification time
 relative to BIP340. SHRINCS verification is almost entirely SHA-256 compressions, so
 that ratio depends on whether the CPU has SHA extensions. Measured in one binary on one
 CPU (AMD Ryzen 9 9950X3D2, Bitcoin Core's implementations, BIP340 verification 18.7
@@ -356,31 +356,46 @@ microseconds), with the SHA-256 implementation forced:[^shrincscost]
 
 | Signature | SHA extensions | SSE4 | Portable C | Charge / 50 |
 | --- | --- | --- | --- | --- |
-| Stateful, depth 1 (548 bytes) | 0.56× | 1.58× | 1.37× | 3.2× |
-| Stateful, depth 70 (1,655 bytes) | 0.71× | 1.99× | 1.72× | 3.2× |
-| Stateful, depth 255 (4,615 bytes) | 1.11× | 3.12× | 2.69× | 3.2× |
-| Stateless, mean | 3.45× | 9.79× | 8.47× | 15× |
-| Stateless, slowest of 2,000 | 3.87× | 10.93× | 9.44× | 15× |
+| Stateful, depth 1 (548 bytes) | 0.56× | 1.58× | 1.37× | 5× |
+| Stateful, depth 70 (1,655 bytes) | 0.71× | 1.99× | 1.72× | 5× |
+| Stateful, depth 255 (4,615 bytes) | 1.11× | 3.12× | 2.69× | 5× |
+| Stateless, mean | 3.45× | 9.79× | 8.47× | 20× |
+| Stateless, slowest of 2,000 | 3.87× | 10.93× | 9.44× | 20× |
+
+These figures time verification alone, and a node spends more than that on each check.
+Bitcoin Core forms a signature cache entry by hashing the key and the whole signature,
+which adds 74 compressions for the deepest stateful signature. While it validates a
+block it does not add entries to the cache, so a script that replays one signature with
+`OP_2DUP OP_CHECKSIGVERIFY` pays for the entry and the verification every time. Timed
+that way through script validation, on two Intel CPUs without SHA extensions, the
+deepest stateful signature cost 3.0 to 3.3 times a BIP340 check with SSE4 and 4.2 to 4.4
+times with portable code, depending on the compiler. One stateless signature cost 13.3
+times with portable code.[^shrincsreplay] The charges are set from these timings.
 
 Stateful verification hashes one node per level of the signing leaf's depth, so its cost
 roughly doubles between depth 1 and depth 255, the greatest that the indicator byte can
 name. Reaching that depth is cheap for a signer: an unbalanced tree with a leaf there
-has 256 one-time keys. The charge of 160 covers the deepest signature on the slowest
-implementation measured. A charge that grows with depth would fit more closely, but a
-flat one is simpler and never binds in ordinary use: a stateful check with its own key
-and signature adds at least 601 bytes to the budget.
+has 256 one-time keys. The charge of 250 is 13% above the slowest timing of the deepest
+signature. A charge that grows with depth would fit more closely, but a flat one is
+simpler and never binds in ordinary use: a stateful check with its own key and signature
+adds at least 601 bytes to the budget.
 
 Stateless verification time varies with the signature, because the WOTS chain lengths
-depend on hash outputs. 750 is 37% above the slowest of 2,000 random signatures on the
-slowest implementation. Counting compressions, a signature in which every chain had the
-maximum length would cost about 1.75 times the mean, or about 17 times BIP340 there, but
-producing one requires five chosen 128-bit hash outputs. A stateless check with its own
-signature adds at least 5,780 bytes to the budget.
+depend on hash outputs, and a signer can search for a slow one. The slowest of 2,000
+random signatures in the table is 12% above the mean, and a search of 2<sup>30</sup>
+is estimated to reach about 25% above it.[^shrincsreplay] If the signature timed at
+13.3 times BIP340 is typical, such a search reaches about 16.6 times, and the charge of
+1,000 is 20% above that. Counting compressions, a signature in which every chain had the
+maximum length would cost about 1.75 times the mean, which is more than the charge buys
+on that CPU, but producing one requires five chosen 128-bit hash outputs. A stateless
+check with its own signature adds at least 5,780 bytes to the budget.
 
 The indicator byte identifies which charge applies before any hashing is done, so it is
 taken up front.
 
 [^shrincscost]: Method: in one binary on one pinned core, each signature is verified repeatedly for at least a second, and the mean time is divided by that of BIP340 verification measured the same way. The run is repeated with SHA-256 forced to Bitcoin Core's SSE4 and portable implementations, to stand in for CPUs without SHA extensions. The "slowest of 2,000" row is the maximum over 2,000 random stateless signatures, each timed as the best of five runs. These runs used BIP363's first submission, whose signatures deeper than 32 levels were up to 4 bytes longer, and an invalid signature at depth 255 that is hashed in full before it fails. The current reference implementation, on a second x86-64 machine with a valid signature at depth 255, gave 0.93×, 3.00×, and 3.09× for that row. ARM and older x86 hardware were not measured.
+
+[^shrincsreplay]: Timings by reviewers of this document, in [its review](https://github.com/bitcoin-hashstone/bips/pull/4#discussion_r5034411917): `VerifyScript` with a signature cache that does not store, one valid signature replayed up to 64 times in an input, divided by BIP340 checks timed the same way, on an i7-8750H and on an i7-8665U in a virtual machine, with GCC 13.3 and 16.2. In units of the charge, the deepest stateful signature cost 152 to 164 with SSE4 and 211 to 222 with portable code, and the stateless signature, timed on the i7-8665U only, cost 465 and 663. The estimate for a search comes from a model of the sum of chain lengths in the same discussion and has not been measured. ARM hardware has not been measured.
 
 **Why are hash opcodes not charged?** BIP342 does not charge them because their cost per
 witness byte, taking the 520-byte stack element limit into account, is close to that of
