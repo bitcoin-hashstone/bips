@@ -126,7 +126,7 @@ Execution follows BIP342's rules for tapscript, with two modifications:
 
 | Opcodes | In BIP342 | In leaf version 0xc2 |
 | --- | --- | --- |
-| Push opcodes (0x01 to 0x4e) | Fail if more than 520 bytes are pushed. | Fail if more than 6,000 bytes are pushed. |
+| Push opcodes (0x01 to 0x4e) | Fail if more than 520 bytes are pushed (including in unexecuted branches). | Fail if more than 6,000 bytes are pushed (including in unexecuted branches). |
 | `OP_CHECKSIG` (0xac), `OP_CHECKSIGVERIFY` (0xad), `OP_CHECKSIGADD` (0xba) | Verify BIP340 signatures for 32-byte keys. | Verify signatures for 32-, 48-, and 66-byte keys, as specified below. |
 
 Every other opcode has BIP342's definition. The larger limit changes what some of them
