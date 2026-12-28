@@ -61,7 +61,7 @@ P-521 is the curve *y*<sup>2</sup> = *x*<sup>3</sup> − 3*x* + *b* over the fie
 
 Input: a secret key *sk*, a 66-byte string.
 
-1. Fail if *len(sk)* ≠ 66 or *len(a)* ≠ 32. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
+1. Fail if *len(sk)* ≠ 66. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
 2. Return *encode_point(d·G)*.
 
 No negation is applied. The public key encodes the point *d·G* itself, including its *y* parity.

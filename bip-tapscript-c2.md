@@ -522,14 +522,14 @@ BIP363 and bip-p521-schnorr have vectors for the signature schemes themselves.
 ## Reference implementation
 
 Bitcoin Core, in the
-[`hashstone-c2-p521`](https://github.com/bitcoin-hashcover/bitcoin/tree/hashstone-c2-p521)
-branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin):
+[`hashstone-c2-p521`](https://github.com/bitcoin-hashstone/bitcoin/tree/hashstone-c2-p521)
+branch of [bitcoin-hashstone/bitcoin](https://github.com/bitcoin-hashstone/bitcoin):
 
 - Commit
-  [`3a64817fb8`](https://github.com/bitcoin-hashcover/bitcoin/commit/3a64817fb8672f33058de11bda89bc7e650d67ac):
+  [`3a64817fb8`](https://github.com/bitcoin-hashstone/bitcoin/commit/3a64817fb8672f33058de11bda89bc7e650d67ac):
   BIP360, leaf version 0xc2, SHRINCS keys, and shared stack elements.
 - Commit
-  [`643704dc72`](https://github.com/bitcoin-hashcover/bitcoin/commit/643704dc72bd4e998b6d4c6db902175c574f548d),
+  [`643704dc72`](https://github.com/bitcoin-hashstone/bitcoin/commit/643704dc72bd4e998b6d4c6db902175c574f548d),
   on top of it, the head of the branch: P-521 keys. It vendors
   [libsecp521r1](https://github.com/rbitcoin-org/libsecp521r1) at commit
   [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0).
