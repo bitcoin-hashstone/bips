@@ -79,9 +79,20 @@ add(e, pk0, e, msg0, bytes(SIZE) + bytes_from_int(s0), False, "R with x = 0, s =
 # Wrong lengths, the other encoding of x = p, and s = 0.
 xy = decode_point(pk)
 add(e, bytes([2 + (xy[1] & 1)]) + bytes_from_int(xy[0]), e, msg, sig, False, "public key in 67-byte compressed SEC1 encoding")
-add(e, pk, e, msg, sig + b"\x00", False, "signature one byte long")
+add(e, pk, e, msg, sig + b"\x00", False, "signature one byte too long")
 add(e, bytes([0x81]) + b"\xff" * (SIZE - 1), e, msg, sig, False, "public key x = p with the parity bit set")
 add(e, pk, e, msg, sig[:SIZE] + bytes(SIZE), False, "s = 0")
+# libp521's packed66 example (testdata/packed66/shake256.txt at e364d0e): its "public" and
+# "signature" lines.
+sk3 = bytes_from_int(3)
+lp_sig = sign(b"libp521", sk3, (4).to_bytes(32, "big"))
+add(sk3, pubkey_gen(sk3), (4).to_bytes(32, "big"), b"libp521", lp_sig, True, "libp521 packed66 example: secret key 3, aux 4")
+# s below 2**521 but not below n, R with x = p and the parity bit set, and the other point with x = 0.
+add(e, pk, e, msg, sig[:SIZE] + bytes_from_int(2**521 - 1), False, "s = 2^521 - 1")
+add(e, pk, e, msg, bytes([0x81]) + b"\xff" * (SIZE - 1) + sig[SIZE:], False, "R x = p with the parity bit set")
+assert decode_point(bytes([0x80]) + bytes(SIZE - 1)) is not None
+add(e, bytes([0x80]) + bytes(SIZE - 1), e, msg, sig, False,
+    "public key x = 0 with the parity bit set (a curve point), signature by another key")
 
 w = csv.writer(sys.stdout, lineterminator="\n")
 w.writerow(["index", "secret key", "public key", "aux_rand", "message", "signature", "verification result", "comment"])

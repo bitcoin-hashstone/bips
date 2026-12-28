@@ -153,23 +153,24 @@ This document defines a new signature scheme and changes no existing rule, so it
 ## Test vectors and reference implementation
 
 - [reference.py](bip-p521-schnorr/reference.py): reference implementation; pure Python, variable-time, not for production.
-- [gen_vectors.py](bip-p521-schnorr/gen_vectors.py) generates [test-vectors.csv](bip-p521-schnorr/test-vectors.csv): 23 vectors.
-  - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages.
+- [gen_vectors.py](bip-p521-schnorr/gen_vectors.py) generates [test-vectors.csv](bip-p521-schnorr/test-vectors.csv): 27 vectors.
+  - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages, and include libp521's packed66 example (secret key 3, auxiliary integer 4, message `libp521`).
   - No vector exercises a nonce of zero. One occurs with probability about 2<sup>−521</sup>, so none can be constructed.
   - Invalid cases:
     - a flipped public-key parity bit;
     - a public key with a reserved bit set;
     - public-key *x* = *p*;
     - public-key *x* not on the curve;
-    - the public key with *x* = 0, a valid point, with another key's signature;
+    - the public key with *x* = 0, a valid point, with another key's signature, with and without the parity bit set;
     - an altered message;
     - a flipped *R* parity bit;
     - *R* with a reserved bit set;
     - *R* not on the curve;
-    - *R* *x* = *p*;
+    - *R* *x* = *p*, with and without the parity bit set;
     - *R* with *x* = 0, a valid point, and *s* = *e*·*d*;
     - *s* + *n*;
     - *s* = *n*;
+    - *s* = 2<sup>521</sup> − 1;
     - *s* = 0;
     - a truncated signature, and one a byte too long;
     - public-key *x* = *p* with the parity bit set;
