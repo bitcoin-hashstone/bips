@@ -309,15 +309,14 @@ leaf remains an unknown key type.
 
 **Why select the scheme by key length, and not by a prefix byte?** It is the mechanism
 BIP342 defined, existing interpreters already branch on key length, and it adds no
-bytes. libbitcoin's
-[PANIC](https://github.com/libbitcoin/libbitcoin.github.io/blob/master/proposals/md/panic.md)
-and [CHECKSIGMUX](https://github.com/pqc-workgroup/CHECKSIGMUX), which also define leaf
-version 0xc2, put a flag byte before every key instead. That costs a byte per key, and
-gives 32-byte keys a second encoding. The limit of selecting by length is that two
-schemes cannot share a length. The three lengths here are distinct, but some schemes not
-included here use the same ones (SLH-DSA public keys are 32, 48, or 64 bytes). A later
-scheme whose natural key length is taken MUST be given a different length, for instance
-by a one-byte prefix, which the unknown key type rule permits.
+bytes. To do a prefix byte would cost a byte per key, and
+gives 32-byte keys a second encoding. 
+
+The limit of selecting by length is that two schemes cannot share a length. The three
+lengths here are distinct, but some schemes not included here use the same ones
+(SLH-DSA public keys are 32, 48, or 64 bytes). A later scheme whose natural key length
+is taken MUST be given a different length, for instance by a one-byte prefix, which the
+unknown key type rule permits.
 
 **Why keep unknown public key types?** They let a later soft fork add a scheme without
 another leaf version, as in BIP342. The risk that BIP342 already carries remains: a key
